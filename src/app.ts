@@ -282,12 +282,59 @@ export class App {
       );
     });
 
-    this.app.post("/study/:id/points", async (request, reply) => {
-      await studyController.CreateStudyPoint(
-        request as Parameters<StudyController["CreateStudyPoint"]>[0],
-        reply,
-      );
-    });
+    const studyPointProperties = {
+      origem: { type: "string", enum: ["bdgd", "csv", "manual"] },
+      id_ativo_bdgd: { type: ["string", "null"], minLength: 1 },
+      tipo_ativo: { type: ["string", "null"] },
+      rotulo: { type: ["string", "null"] },
+      papel: { type: "string", enum: ["candidato", "interesse", "ambos"] },
+      prioridade: { type: ["string", "null"], enum: ["normal", "alta", "critico", null] },
+      latitude: { type: "number", minimum: -90, maximum: 90 },
+      longitude: { type: "number", minimum: -180, maximum: 180 },
+      relevo_m: { type: ["number", "null"] },
+      atributos: { type: ["object", "null"], additionalProperties: true },
+    };
+    const studyPointSchema = {
+      type: "object",
+      required: ["id_estudo", "origem", "papel", "latitude", "longitude"],
+      additionalProperties: false,
+      properties: {
+        id_estudo: studyId,
+        ...studyPointProperties,
+      },
+    };
+    const importedPointsSchema = {
+      type: "object",
+      required: ["pontos"],
+      additionalProperties: false,
+      properties: {
+        pontos: {
+          type: "array",
+          minItems: 1,
+          maxItems: 250,
+          items: {
+            type: "object",
+            required: ["origem", "id_ativo_bdgd", "papel", "latitude", "longitude"],
+            additionalProperties: false,
+            properties: {
+              ...studyPointProperties,
+              origem: { type: "string", enum: ["bdgd", "csv"] },
+              id_ativo_bdgd: { type: "string", minLength: 1 },
+            },
+          },
+        },
+      },
+    };
+    this.app.post(
+      "/study/:id/points",
+      { schema: { params: studyParams, body: { oneOf: [studyPointSchema, importedPointsSchema] } } },
+      async (request, reply) => {
+        await studyController.CreateStudyPoint(
+          request as Parameters<StudyController["CreateStudyPoint"]>[0],
+          reply,
+        );
+      },
+    );
 
     this.app.post(
       "/study/:id/recommendation",

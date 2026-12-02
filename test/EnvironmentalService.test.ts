@@ -22,7 +22,7 @@ describe("US72: ambiente e propagacao", () => {
     const ctx = new EnvironmentalContext(null, null, null);
     expect(ctx.summary.fontes.relevo).toBe("indisponivel");
     expect(ctx.summary.fontes.vegetacao).toBe("indisponivel");
-    expect(ctx.checkCandidate(candidate(), null, [], null).eligible).toBe(true);
+    expect(ctx.checkCandidate(candidate(), null, null).eligible).toBe(true);
     expect(ctx.loss({ latitude: -23, longitude: -46 }, { latitude: -23, longitude: -45.995 }, 500, params))
       .toEqual({ relevo_db: 0, vegetacao_db: 0 });
   });
@@ -61,14 +61,14 @@ describe("US72: ambiente e propagacao", () => {
       ring: [[-46.01, -23.01], [-45.99, -23.01], [-45.99, -22.99], [-46.01, -22.99], [-46.01, -23.01]],
     }]);
     expect(new EnvironmentalContext(null, water, null)
-      .checkCandidate(candidate(), null, [], null).eligible).toBe(false);
+      .checkCandidate(candidate(), null, null).eligible).toBe(false);
   });
 
   it("aplica altitude declarada apenas quando conhecida", () => {
     const ctx = new EnvironmentalContext(null, null, null, new Map([[1, 20]]));
     const criterion = { relevo: { altitude_minima_m: 100 } };
-    expect(ctx.checkCandidate(candidate({ relevo_m: 20 }), criterion, [], null).eligible).toBe(false);
+    expect(ctx.checkCandidate(candidate({ relevo_m: 20 }), criterion, null).eligible).toBe(false);
     expect(new EnvironmentalContext(null, null, null)
-      .checkCandidate(candidate(), criterion, [], null).eligible).toBe(true);
+      .checkCandidate(candidate(), criterion, null).eligible).toBe(true);
   });
 });

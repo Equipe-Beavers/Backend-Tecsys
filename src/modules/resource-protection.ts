@@ -78,7 +78,7 @@ async function authorizeReferences(request: FastifyRequest, route: string): Prom
       throw new AuthError(400, "STUDY_MISMATCH", "O estudo da URL deve ser igual ao estudo informado no corpo.");
     }
     await ownership.require("study", params.id, userId);
-    body.id_estudo = Number(params.id);
+    if (!Array.isArray(body.pontos)) body.id_estudo = Number(params.id);
   }
   if (route === "/study/:id/recommendation" || route === "/estudos/:id/exportar-pdf") {
     await ownership.require("study", params.id, userId);

@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { StudyService } from "../services/StudyService.js";
 import type { CriarEstudo, UpdateStudyDTO } from "../interface/estudo.js";
 import { StudyError } from "../utils/StudyError.js";
-import type { CriarEstudoPonto } from "../interface/estudo-ponto.js";
+import type { CriarEstudoPonto, CriarEstudoPontoImportado } from "../interface/estudo-ponto.js";
 
 export class StudyController {
     private studyService: StudyService;
@@ -67,8 +67,25 @@ export class StudyController {
         }
     }
 
-    async CreateStudyPoint(request: FastifyRequest <{Body: CriarEstudoPonto}>, reply: FastifyReply) {
+    async CreateStudyPoint(
+        request: FastifyRequest<{
+            Params: { id: number };
+            Body: CriarEstudoPonto | { pontos: CriarEstudoPontoImportado[] };
+        }>,
+        reply: FastifyReply,
+    ) {
         try {
+            if ("pontos" in request.body) {
+                const inseridos = await this.studyService.createStudyPoints(
+                    request.params.id,
+                    request.body.pontos,
+                );
+                return reply.status(201).send({
+                    message: "Pontos adicionados ao estudo com sucesso!",
+                    data: { inseridos },
+                });
+            }
+
             const data = await this.studyService.createStudyPoint(request.body);
             return reply.status(201).send({
                 message: "Ponto adicionado ao estudo com sucesso!",
