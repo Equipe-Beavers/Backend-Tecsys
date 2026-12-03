@@ -126,6 +126,50 @@ describe("RecommendationService scenario groups", () => {
     expect(group.cenarios[1]!.gateways[0]!.atendidos[0]!.id_estudo_ponto).toBe(102);
   });
 
+  it("keeps candidates eligible when nearby assets are closer than the minimum link distance", async () => {
+    database.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM estudos WHERE")) return { rows: [{ id_estudo: "1" }] };
+      if (sql.includes("SELECT * FROM perfis_rf")) return { rows: [{ capacidade_max_equipamentos: 4, custo_estimado_gateway: "50" }] };
+      if (sql.includes("SELECT * FROM estudo_pontos")) return { rows: [...candidates, ...interest] };
+      if (sql.includes("criterios_instalacao")) return { rows: [{
+        distancia_minima_ativos_m: "500", distancia_maxima_ativos_m: "2000",
+        limite_gateways: 1, custo_maximo: null,
+      }] };
+      return { rows: [] };
+    });
+    vi.spyOn(PropagationService.prototype, "calculateLinks").mockResolvedValue(new Map(
+      interest.map((point) => [point.id_estudo_ponto, {
+        distanceM: 1000, signalDbm: -90, covered: true, pathLossDb: 0, buildingsLossDb: 0,
+      }]),
+    ));
+
+    const group = await new RecommendationService().generateRecommendation({
+      id_usuario: 1, id_estudo: 1, id_perfil_rf: 1, id_criterio_instalacao: 9,
+    });
+
+    expect(group.cenarios.length).toBeGreaterThan(0);
+    expect(group.cenarios.every((scenario) => scenario.gateways.length > 0)).toBe(true);
+  });
+
+  it("includes exclusion reasons when no candidate passes the installation criteria", async () => {
+    database.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("FROM estudos WHERE")) return { rows: [{ id_estudo: "1" }] };
+      if (sql.includes("SELECT * FROM perfis_rf")) return { rows: [{ capacidade_max_equipamentos: 4, custo_estimado_gateway: "50" }] };
+      if (sql.includes("SELECT * FROM estudo_pontos")) return { rows: [...candidates, ...interest] };
+      if (sql.includes("criterios_instalacao")) return { rows: [{
+        tipos_elementos_permitidos: ["OUTRO"],
+        limite_gateways: 1, custo_maximo: null,
+      }] };
+      return { rows: [] };
+    });
+
+    await expect(new RecommendationService().generateRecommendation({
+      id_usuario: 1, id_estudo: 1, id_perfil_rf: 1, id_criterio_instalacao: 9,
+    })).rejects.toThrow(
+      "Nenhum candidato elegível após aplicar os critérios ambientais e de instalação. Motivos: tipo de ativo nao permitido pelo criterio (7 candidatos).",
+    );
+  });
+
   it("loads each saved snapshot without recalculating and preserves the chosen scenario", async () => {
     const service = new RecommendationService();
     const generated = await service.generateRecommendation({ id_usuario: 1, id_estudo: 1, id_perfil_rf: 1 });

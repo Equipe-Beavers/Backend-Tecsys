@@ -156,7 +156,7 @@ export class EnvironmentalContext {
     return this.terrain?.height(p.latitude, p.longitude) ?? null;
   }
 
-  checkCandidate(p: EstudoPonto, criteria: Partial<InstallCriterionDTO> | null, others: EstudoPonto[], buildings: BuildingsAround | null): CandidateDecision {
+  checkCandidate(p: EstudoPonto, criteria: Partial<InstallCriterionDTO> | null, buildings: BuildingsAround | null): CandidateDecision {
     const reasons: string[] = [];
     const allowed = criteria?.tipos_elementos_permitidos;
     const blocked = criteria?.tipos_elementos_proibidos;
@@ -174,13 +174,6 @@ export class EnvironmentalContext {
       const maxSlope = numeric(l.declividade_maxima_graus);
       const slope = this.terrain?.slopeDeg(p.latitude, p.longitude);
       if (maxSlope != null && slope != null && slope > maxSlope) reasons.push("declividade acima do limite");
-    }
-    const near = others.filter(other => other.id_estudo_ponto !== p.id_estudo_ponto);
-    const nearest = near.length ? Math.min(...near.map(other => utils.MetersDistance(p.latitude, p.longitude, other.latitude, other.longitude))) : null;
-    if (nearest != null) {
-      const minimum = numeric(criteria?.distancia_minima_ativos_m), maximum = numeric(criteria?.distancia_maxima_ativos_m);
-      if (minimum != null && nearest < minimum) reasons.push("distancia abaixo do minimo a outros ativos");
-      if (maximum != null && nearest > maximum) reasons.push("distancia acima do maximo a outros ativos");
     }
     if (buildings?.index?.containsPoint(p.latitude, p.longitude) && p.atributos?.instalacao_em_edificacao_autorizada !== true) {
       reasons.push("ponto no interior de edificacao sem instalacao autorizada");

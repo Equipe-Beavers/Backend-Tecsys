@@ -157,7 +157,7 @@ export class RecommendationService {
       buildingsByCandidate.set(candidate.id_estudo_ponto, buildings);
       if (buildings?.index) buildingsAvailable++;
       else buildingsMissing++;
-      const decision = environmental.checkCandidate(candidate, criterion, interestPoints, buildings);
+      const decision = environmental.checkCandidate(candidate, criterion, buildings);
       if (!decision.eligible) {
         environmental.summary.candidatos_excluidos.push({
           id_estudo_ponto: candidate.id_estudo_ponto, motivos: decision.reasons,
@@ -181,7 +181,19 @@ export class RecommendationService {
     environmental.summary.fontes.edificacoes = buildingsAvailable
       ? (buildingsMissing ? "parcial" : "disponivel") : "indisponivel";
     if (!eligibleCandidates.length) {
-      throw new Error("Nenhum candidato elegível após aplicar os critérios ambientais e de instalação.");
+      const reasonCounts = new Map<string, number>();
+      for (const exclusion of environmental.summary.candidatos_excluidos) {
+        for (const reason of exclusion.motivos) {
+          reasonCounts.set(reason, (reasonCounts.get(reason) ?? 0) + 1);
+        }
+      }
+      const reasonSummary = [...reasonCounts]
+        .map(([reason, count]) => `${reason} (${count} candidato${count === 1 ? "" : "s"})`)
+        .join("; ");
+      const details = reasonSummary ? ` Motivos: ${reasonSummary}.` : "";
+      throw new Error(
+        `Nenhum candidato elegível após aplicar os critérios ambientais e de instalação.${details}`,
+      );
     }
 
     if (maxGateways <= 0) {
