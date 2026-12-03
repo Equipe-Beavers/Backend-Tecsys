@@ -1,6 +1,18 @@
 import { pool } from "../database/pool.js";
-import { createStudyQuery, listStudiesQuery, getStudyQuery, updateStudyQuery, deleteStudyQuery } from "../database/queries.js";
-import type { CriarEstudoPonto, CriarEstudoPontoImportado, EstudoPonto } from "../interface/estudo-ponto.js";
+import {
+    createStudyQuery,
+    listStudiesQuery,
+    getStudyQuery,
+    updateStudyQuery,
+    lockStudyForDeletionQuery,
+    deleteStudyAttendancesQuery,
+    deleteStudyGatewaysQuery,
+    clearStudyScenarioReferencesQuery,
+    deleteStudyScenariosQuery,
+    deleteStudyPointsQuery,
+    deleteStudyQuery,
+} from "../database/queries.js";
+import type { CriarEstudoPonto, EstudoPonto } from "../interface/estudo-ponto.js";
 import type { CriarEstudo, Estudo, UpdateStudyDTO } from "../interface/estudo.js";
 import { StudyError } from "../utils/StudyError.js";
 import { ValidationService } from "./ValidationService.js";
@@ -62,14 +74,42 @@ export class StudyService {
     }
 
     async deleteStudy(id: number, userId: number): Promise<void> {
+        const client = await pool.connect();
         try {
-            const { rows } = await pool.query(deleteStudyQuery, [id, userId]);
-            if (!rows[0]) throw new StudyError(404, "Estudo não encontrado.");
+            await client.query("BEGIN");
+
+            const lockedStudy = await client.query(lockStudyForDeletionQuery, [id, userId]);
+            if (!lockedStudy.rows[0]) {
+                await client.query("ROLLBACK");
+                throw new StudyError(404, "Estudo não encontrado.");
+            }
+
+            await client.query(deleteStudyAttendancesQuery, [id]);
+            await client.query(deleteStudyGatewaysQuery, [id]);
+            await client.query(clearStudyScenarioReferencesQuery, [id]);
+            await client.query(deleteStudyScenariosQuery, [id]);
+            await client.query(deleteStudyPointsQuery, [id]);
+
+            const { rows } = await client.query(deleteStudyQuery, [id, userId]);
+            if (!rows[0]) {
+                await client.query("ROLLBACK");
+                throw new StudyError(404, "Estudo não encontrado.");
+            }
+
+            await client.query("COMMIT");
         } catch (error) {
+            try {
+                await client.query("ROLLBACK");
+            } catch {
+                // Preserve the original operation error if rollback also fails.
+            }
+            if (error instanceof StudyError) throw error;
             if (typeof error === "object" && error !== null && "code" in error && error.code === "23503") {
                 throw new StudyError(409, "Não é possível excluir um estudo vinculado a outros registros.");
             }
             throw error;
+        } finally {
+            client.release();
         }
     }
 

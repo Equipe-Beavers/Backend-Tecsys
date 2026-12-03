@@ -77,5 +77,5 @@ export interface CriarEstudo {
 
 export type UpdateStudyDTO = Partial<Pick<CriarEstudo,
     "nome" | "descricao" | "uf" | "municipio" | "bairro" |
-    "id_perfil_rf" | "id_criterio_instalacao"
+    "id_perfil_rf" | "id_criterio_instalacao" | "geom"
 >>;

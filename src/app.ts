@@ -230,6 +230,7 @@ export class App {
               bairro: studySchema.body.properties.bairro,
               id_perfil_rf: studyId,
               id_criterio_instalacao: studyId,
+              geom: { type: ["object", "null"] },
             },
           },
         },
