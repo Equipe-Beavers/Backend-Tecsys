@@ -153,6 +153,11 @@ export const updateStudyQuery = `
     bairro = CASE WHEN $2::jsonb ? 'bairro' THEN $2::jsonb->>'bairro' ELSE bairro END,
     id_perfil_rf = CASE WHEN $2::jsonb ? 'id_perfil_rf' THEN ($2::jsonb->>'id_perfil_rf')::bigint ELSE id_perfil_rf END,
     id_criterio_instalacao = CASE WHEN $2::jsonb ? 'id_criterio_instalacao' THEN ($2::jsonb->>'id_criterio_instalacao')::bigint ELSE id_criterio_instalacao END,
+    geom = CASE WHEN $2::jsonb ? 'geom' THEN
+      CASE WHEN NULLIF($2::jsonb->'geom', 'null'::jsonb) IS NULL THEN NULL
+        ELSE ST_Transform(ST_SetSRID(ST_GeomFromGeoJSON(($2::jsonb->'geom')::text), 4326), 4674)
+      END
+      ELSE geom END,
     atualizado_em = CURRENT_TIMESTAMP
   WHERE id_estudo = $1 AND id_usuario = $3
     AND EXISTS (
@@ -167,8 +172,49 @@ export const updateStudyQuery = `
     )
   RETURNING ${studyColumns}`;
 
+export const lockStudyForDeletionQuery = `
+  SELECT id_estudo FROM estudos
+  WHERE id_estudo = $1 AND id_usuario = $2
+  FOR UPDATE`;
+
+export const deleteStudyAttendancesQuery = `
+  DELETE FROM cenario_atendimentos
+  WHERE id_estudo_ponto IN (
+    SELECT id_estudo_ponto FROM estudo_pontos WHERE id_estudo = $1
+  )
+  OR id_cenario_gateway IN (
+    SELECT gateway.id_cenario_gateway
+    FROM cenario_gateways AS gateway
+    JOIN cenarios AS scenario ON scenario.id_cenario = gateway.id_cenario
+    WHERE scenario.id_estudo = $1
+  )`;
+
+export const deleteStudyGatewaysQuery = `
+  DELETE FROM cenario_gateways
+  WHERE id_cenario IN (
+    SELECT id_cenario FROM cenarios WHERE id_estudo = $1
+  )
+  OR id_estudo_ponto IN (
+    SELECT id_estudo_ponto FROM estudo_pontos WHERE id_estudo = $1
+  )`;
+
+export const clearStudyScenarioReferencesQuery = `
+  UPDATE cenarios
+  SET id_cenario_base = NULL
+  WHERE id_cenario_base IN (
+    SELECT id_cenario FROM cenarios WHERE id_estudo = $1
+  )`;
+
+export const deleteStudyScenariosQuery = `
+  DELETE FROM cenarios WHERE id_estudo = $1`;
+
+export const deleteStudyPointsQuery = `
+  DELETE FROM estudo_pontos WHERE id_estudo = $1`;
+
 export const deleteStudyQuery = `
-  DELETE FROM estudos WHERE id_estudo = $1 AND id_usuario = $2 RETURNING id_estudo`;
+  DELETE FROM estudos
+  WHERE id_estudo = $1 AND id_usuario = $2
+  RETURNING id_estudo`;
 
 // SQL da aplicação. Cada consulta é exportada como uma variável.
 

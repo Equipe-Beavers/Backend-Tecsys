@@ -1,13 +1,32 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createStudyQuery, listStudiesQuery, getStudyQuery, updateStudyQuery, deleteStudyQuery } from "../src/database/queries.js";
+import {
+    createStudyQuery,
+    listStudiesQuery,
+    getStudyQuery,
+    updateStudyQuery,
+    lockStudyForDeletionQuery,
+    deleteStudyAttendancesQuery,
+    deleteStudyGatewaysQuery,
+    clearStudyScenarioReferencesQuery,
+    deleteStudyScenariosQuery,
+    deleteStudyPointsQuery,
+    deleteStudyQuery,
+} from "../src/database/queries.js";
 
 import { createTestApp } from "./helpers/create-test-app.js";
 
-const database = vi.hoisted(() => ({ query: vi.fn() }));
+const database = vi.hoisted(() => ({ query: vi.fn(), connect: vi.fn() }));
 vi.mock("../src/database/pool.js", () => ({ pool: database }));
 vi.mock("../src/database/supabase.js", () => ({ supabase: {} }));
 
-beforeEach(() => database.query.mockReset());
+beforeEach(() => {
+    database.query.mockReset();
+    database.connect.mockReset();
+    database.connect.mockResolvedValue({
+        query: database.query,
+        release: vi.fn(),
+    });
+});
 
 const input = {
     id_usuario: 1, id_perfil_rf: 8, id_criterio_instalacao: 7,
@@ -126,7 +145,7 @@ describe("study editing and deletion", () => {
 
     it("rejects IDs, empty updates and changes to uneditable fields before querying", async () => {
         const app = createTestApp();
-        for (const payload of [{}, { id_usuario: 2 }, { geom: null }, { nome: " " }, { id_perfil_rf: null }]) {
+        for (const payload of [{}, { id_usuario: 2 }, { nome: " " }, { id_perfil_rf: null }]) {
             const response = await app.inject({ method: "PATCH", url: "/estudos/12", payload });
             expect(response.statusCode).toBe(400);
         }
@@ -154,7 +173,16 @@ describe("study editing and deletion", () => {
     });
 
     it("deletes without a response body", async () => {
-        database.query.mockResolvedValueOnce({ rows: [{ id_estudo: 12 }] });
+        database.query
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [{ id_estudo: 12 }] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [{ id_estudo: 12 }] })
+            .mockResolvedValueOnce({ rows: [] });
         const app = createTestApp();
         const response = await app.inject({ method: "DELETE", url: "/estudos/12" });
         expect(response.statusCode).toBe(204);
@@ -164,7 +192,10 @@ describe("study editing and deletion", () => {
     });
 
     it("reports dependencies without deleting related records", async () => {
-        database.query.mockRejectedValueOnce({ code: "23503" });
+        database.query
+            .mockResolvedValueOnce({ rows: [] })
+            .mockResolvedValueOnce({ rows: [{ id_estudo: 12 }] })
+            .mockRejectedValueOnce({ code: "23503" });
         const app = createTestApp();
         const response = await app.inject({ method: "DELETE", url: "/estudos/12" });
         expect(response.statusCode).toBe(409);
