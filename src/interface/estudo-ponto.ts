@@ -44,3 +44,7 @@ export interface CriarEstudoPonto {
 
   atributos?: Record<string, unknown> | null;
 }
+
+export type CriarEstudoPontoImportado = Omit<CriarEstudoPonto, "id_estudo" | "id_ativo_bdgd"> & {
+  id_ativo_bdgd: string;
+};
